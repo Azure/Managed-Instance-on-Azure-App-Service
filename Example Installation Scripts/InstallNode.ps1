@@ -16,6 +16,10 @@ $iisNodeInstallerUrl = 'https://github.com/Azure/iisnode/releases/download/v0.2.
 
 ### Specifies the variables 
 $workingDirectory = $env:TEMP
+$uninstallRegistryPaths = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+)
 $urlRewriteInstaller = "$workingDirectory\UrlRewrite.msi"
 $iisNodeInstaller = "$workingDirectory\IisNode.msi"
 $nodeInstaller = "$workingDirectory\node.msi"
@@ -29,11 +33,9 @@ Set-Location $workingDirectory
 # Configure IIS
 Install-WindowsFeature -Name Web-Server, Web-Scripting-Tools -IncludeManagementTools
 
-# Download the required installers
-
 # Download and install Url Rewrite
 $urlRewriteProductName = "URL Rewrite Module"
-$urlRewriteInstalled = Get-WmiObject -Class Win32_Product | Where-Object { $_.Name -like "*$urlRewriteProductName*" }
+$urlRewriteInstalled = Get-ItemProperty -Path $uninstallRegistryPaths | Where-Object { $_.DisplayName -like "*$urlRewriteProductName*" }
 
 if ($urlRewriteInstalled) {
     Write-Host "UrlRewrite is already installed. Skipping."
@@ -42,12 +44,16 @@ if ($urlRewriteInstalled) {
     
     Write-Host "Installing UrlRewrite..."
     $result = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$urlRewriteInstaller`" /qn /norestart" -Wait -PassThru
+    if ($result.ExitCode -eq 3010) {
+        Write-Host "Reboot required during UrlRewrite install"
+        exit 3010
+    }
     if ($result.ExitCode -ne 0) {
         Write-Error "UrlRewrite installation failed with exit code $($result.ExitCode)."
         exit 1
     }
     
-    $urlRewriteInstalled = Get-WmiObject -Class Win32_Product | Where-Object { $_.Name -like "*$urlRewriteProductName*" }
+    $urlRewriteInstalled = Get-ItemProperty -Path $uninstallRegistryPaths | Where-Object { $_.DisplayName -like "*$urlRewriteProductName*" }
     if (-not $urlRewriteInstalled) {
         Write-Error "UrlRewrite installation could not be verified."
         exit 1
@@ -58,7 +64,7 @@ if ($urlRewriteInstalled) {
 
 # Download and install IIS Node
 $iisNodeProductName = "iisnode for iis"
-$iisNodeInstalled = Get-WmiObject -Class Win32_Product | Where-Object { $_.Name -like "*$iisNodeProductName*" }
+$iisNodeInstalled = Get-ItemProperty -Path $uninstallRegistryPaths | Where-Object { $_.DisplayName -like "*$iisNodeProductName*" }
 
 if ($iisNodeInstalled) {
     Write-Host "IisNode is already installed. Skipping."
@@ -67,12 +73,16 @@ if ($iisNodeInstalled) {
     
     Write-Host "Installing IisNode..."
     $result = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$iisNodeInstaller`" /qn /norestart" -Wait -PassThru
+    if ($result.ExitCode -eq 3010) {
+        Write-Host "Reboot required during IisNode install"
+        exit 3010
+    }
     if ($result.ExitCode -ne 0) {
         Write-Error "IisNode installation failed with exit code $($result.ExitCode)."
         exit 1
     }
 
-    $iisNodeInstalled = Get-WmiObject -Class Win32_Product | Where-Object { $_.Name -like "*$iisNodeProductName*" }
+    $iisNodeInstalled = Get-ItemProperty -Path $uninstallRegistryPaths | Where-Object { $_.DisplayName -like "*$iisNodeProductName*" }
     if (-not $iisNodeInstalled) {
         Write-Error "IisNode installation could not be verified."
         exit 1
@@ -90,6 +100,10 @@ if (Test-Path $nodeBinPath) {
     Write-Host "Installing Node to '$nodeInstallDirectory'..."
 
     $result = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$nodeInstaller`" /qn /norestart INSTALLDIR=`"$nodeInstallDirectory`"" -Wait -PassThru
+    if ($result.ExitCode -eq 3010) {
+        Write-Host "Reboot required during Node install"
+        exit 3010
+    }
     if ($result.ExitCode -ne 0) {
         Write-Error "Node installation failed with exit code $($result.ExitCode)."
         exit 1

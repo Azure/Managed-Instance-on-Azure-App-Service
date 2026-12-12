@@ -166,6 +166,7 @@ cards = "".join([
     render_card("&#127760;", "Web Server", server_rows),
 ])
 
+sys.stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", closefd=False)
 print("Content-Type: text/html; charset=utf-8")
 print()
 print("""<!DOCTYPE html>

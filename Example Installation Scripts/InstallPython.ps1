@@ -23,15 +23,22 @@ Set-Location $workingDirectory
 Install-WindowsFeature Web-Server, Web-CGI, Web-Mgmt-Console -IncludeManagementTools
 
 # Download and install Python
-Invoke-WebRequest -Uri $pythonInstallerUrl -OutFile $pythonInstaller
-
-if (-not (Test-Path -LiteralPath $pythonExe)) {
+if (Test-Path -LiteralPath $pythonExe) {
+    Write-Host "Python is already installed at '$pythonInstallDirectory'. Skipping."
+} else {
+    Invoke-WebRequest -Uri $pythonInstallerUrl -OutFile $pythonInstaller
+    Write-Host "Installing Python to '$pythonInstallDirectory'..."
     $result = Start-Process -FilePath $pythonInstaller -ArgumentList "/quiet /norestart InstallAllUsers=1 TargetDir=`"$pythonInstallDirectory`"" -Wait -PassThru
     if ($result.ExitCode -eq 3010) {
-        Write-Warning "Python was installed, but a restart is required."
-    } elseif ($result.ExitCode -ne 0) {
-        throw "Python installation failed with exit code $($result.ExitCode)."
+        Write-Host "Reboot required during Python install"
+        exit 3010
     }
+    if ($result.ExitCode -ne 0) {
+        Write-Error "Python installation failed with exit code $($result.ExitCode)."
+        exit 1
+    }
+
+    Write-Host "Python installed successfully."
 }
 
 # Configure IIS
