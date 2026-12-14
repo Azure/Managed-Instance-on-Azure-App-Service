@@ -29,7 +29,7 @@ $hasExactRuntimes = $false
 
 if (Test-Path -LiteralPath $dotnetExecutable -PathType Leaf) {
     # dotnet Executable exists, check binary and version correctness
-    $runtimes = & $dotnetExecutable --list-runtimes
+    $runtimes = @(& $dotnetExecutable --list-runtimes)
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet --list-runtimes failed with exit code $LASTEXITCODE."
     }
