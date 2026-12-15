@@ -77,9 +77,9 @@ if ($platformHandlerInstalled) {
 }
 
 # Download and install Java
-$javaBinPath = Join-Path $javaInstallDirectory "bin\java.exe"
+$javaBinPath = (Get-ChildItem $javaInstallDirectory\java.exe -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
 
-if (Test-Path $javaBinPath) {
+if ($javaBinPath -and (Test-Path $javaBinPath)) {
     Write-Host "Java is already installed at '$javaInstallDirectory'. Skipping."
 } else {
     Write-Host "Installing Java to '$javaInstallDirectory'..."
@@ -139,34 +139,34 @@ if (Test-Path $javaBinPath) {
             Write-Error "Java installation failed with exit code $($result.ExitCode)."
             exit 1
         }
-        if (-not (Test-Path $javaBinPath)) {
-            # Move java.exe into javaInstallDirectory
-            $javaFolder = (Get-Item $javaInstallDirectory\*\bin\java.exe).Directory.Parent
-            if ($javaFolder -ne $javaInstallDirectory) {
-                Move-Item $javaFolder.FullName $workingDirectory
-                Remove-Item $javaInstallDirectory -Recurse -Force
-                Move-Item "$workingDirectory\$($javaFolder.Name)" $javaInstallDirectory
-            }
-
-            if (-not (Test-Path $javaBinPath)) {
-                Write-Error "Java installation could not be verified. '$javaBinPath' not found."
-                exit 1
-            }
-        }
     } else {
         Write-Error "Java installer type ($javaInstallerExtension) not recognized"
+        exit 1
+    }
+
+    $javaBinPath = (Get-ChildItem $javaInstallDirectory\java.exe -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+    if ((-not $javaBinPath) -or (-not (Test-Path $javaBinPath))) {
+        Write-Error "Java installation could not be verified. '$javaBinPath' not found."
+        exit 1
     }
 
     Write-Host "Java installed successfully."
 }
 
 # Set Environment Variable JAVA_HOME
+$javaBinDirectory = Split-Path -LiteralPath $javaBinPath
+if (-not $javaBinDirectory.EndsWith("\bin")) {
+    Write-Error "Java.exe is not located in the 'bin' folder. Currently at $javaBinPath"
+    exit 1
+}
+$javaHomeValue = Split-Path -LiteralPath $javaBinDirectory
+
 $existingValue = [System.Environment]::GetEnvironmentVariable($javaHomeEnvName, "Machine")
-if ($existingValue -eq $javaInstallDirectory) {
-    Write-Host "System environment variable '$javaHomeEnvName' is already set to '$javaInstallDirectory'. Skipping."
+if ($existingValue -eq $javaHomeValue) {
+    Write-Host "System environment variable '$javaHomeEnvName' is already set to '$javaHomeValue'. Skipping."
 } else {
-    [System.Environment]::SetEnvironmentVariable($javaHomeEnvName, $javaInstallDirectory, "Machine")
-    Write-Host "System environment variable '$javaHomeEnvName' set to '$javaInstallDirectory'."
+    [System.Environment]::SetEnvironmentVariable($javaHomeEnvName, $javaHomeValue, "Machine")
+    Write-Host "System environment variable '$javaHomeEnvName' set to '$javaHomeValue'."
 
     # Reset IIS to load the Node environment variable
     iisreset
