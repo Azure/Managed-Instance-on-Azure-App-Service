@@ -143,9 +143,9 @@ if (Test-Path $javaBinPath) {
             # Move java.exe into javaInstallDirectory
             $javaFolder = (Get-Item $javaInstallDirectory\*\bin\java.exe).Directory.Parent
             if ($javaFolder -ne $javaInstallDirectory) {
-                Move-Item $sourceDir.FullName $workingDirectory
+                Move-Item $javaFolder.FullName $workingDirectory
                 Remove-Item $javaInstallDirectory -Recurse -Force
-                Move-Item "$workingDirectory\$($sourceDir.Name)" $javaInstallDirectory
+                Move-Item "$workingDirectory\$($javaFolder.Name)" $javaInstallDirectory
             }
 
             if (-not (Test-Path $javaBinPath)) {
