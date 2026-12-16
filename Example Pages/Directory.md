@@ -26,7 +26,7 @@ This directory contains sample pages that report runtime and system information 
 
 ## Run and deploy the ASP.NET Core diagnostics page
 
-From this directory, use the .NET 10 SDK or later and choose a target framework explicitly. These commands use .NET 10; substitute `net8.0` to target .NET 8.
+From this directory, use the .NET 11 SDK or later and choose a target framework explicitly. These commands target .NET 10; substitute `net8.0` to target .NET 8.
 
 ```powershell
 dotnet run --project .\DotnetInfo\DotnetInfo.csproj --framework net10.0
