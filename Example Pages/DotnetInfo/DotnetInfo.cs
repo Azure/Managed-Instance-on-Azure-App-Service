@@ -48,7 +48,7 @@ static async Task<IResult> ShowDotnetInfoAsync(HttpContext context, ILoggerFacto
           <dl>
             <dt>Executable path</dt><dd>{Encode(host.Path)}</dd>
             <dt>Found through</dt><dd>{Encode(host.Source)}</dd>
-            <dt>Executable version</dt><dd>{Encode(FileVersionInfo.GetVersionInfo(host.Path).ProductVersion?.Split(' ', '+')[0] ?? "Not recorded")}</dd>
+            <dt>Executable version</dt><dd>{Encode(FileVersionInfo.GetVersionInfo(host.Path).ProductVersion?.Split(new[] { ' ', '+' })[0] ?? "Not recorded")}</dd>
             <dt>Active SDK</dt><dd>{Encode(version.ExitCode == 0 ? version.Output : version.Status)}</dd>
           </dl>
           {(version.ExitCode != 0 && (version.Output.Length > 0 || version.Error.Length > 0)
