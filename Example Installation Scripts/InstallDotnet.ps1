@@ -1,21 +1,27 @@
 $ErrorActionPreference = "Stop"
 
-### Specifies the Dotnet installer
+### Specifies the Dotnet version, minimum is v6
 # Dotnet 11.0.1
-$dotnetInstallerUrl = 'https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/11.0.1/dotnet-hosting-11.0.1-win.exe'
 $dotnetVersion = "11.0.1"
 
 # Dotnet 10.0.16
-# $dotnetInstallerUrl = 'https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/10.0.16/dotnet-hosting-10.0.16-win.exe'
 # $dotnetVersion = "10.0.16"
 
+# Dotnet 10.0.10, an old version that is not installed by platform
+# $dotnetVersion = "10.0.10"
+    
 # Dotnet 8.0.34
-# $dotnetInstallerUrl = 'https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/8.0.34/dotnet-hosting-8.0.34-win.exe'
 # $dotnetVersion = "8.0.34"
 
 ### Specifies the variables 
 $workingDirectory = $env:Temp
-$dotnetInstaller = "$workingDirectory\dotnetInstaller.exe"
+$dotnetInstallDirectory = "C:\Dotnet"
+$x86arch = "x86"
+$x86InstallDirectory = Join-Path $dotnetInstallDirectory $x86arch
+$x86EnvironmentName = "DOTNET_ROOT(x86)"
+$x64arch = "x64"
+$x64InstallDirectory = Join-Path $dotnetInstallDirectory $x64arch
+$x64EnvironmentName = "DOTNET_ROOT"
 
 ### Action
 Set-Location $workingDirectory
@@ -23,42 +29,65 @@ Set-Location $workingDirectory
 # Configure IIS
 Install-WindowsFeature -Name Web-Server, Web-Default-Doc, Web-Static-Content, Web-Http-Errors, Web-Http-Logging, Web-Request-Monitor, Web-Filtering, Web-Mgmt-Console -IncludeManagementTools
 
-# Install Dotnet
-$dotnetExecutable = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
-$hasExactRuntimes = $false
+# Install Dotnet as private
+$dotnetExecutable = Join-Path $x86InstallDirectory "dotnet.exe"
 
-if (Test-Path -LiteralPath $dotnetExecutable -PathType Leaf) {
-    # dotnet Executable exists, check binary and version correctness
+if (Test-Path $dotnetExecutable) {
+    # Assume the x86 and x64 runtimes are always installed together; use the x86 host to determine whether installation can be skipped.
     $runtimes = @(& $dotnetExecutable --list-runtimes)
     if ($LASTEXITCODE -ne 0) {
-        throw "dotnet --list-runtimes failed with exit code $LASTEXITCODE."
+        Write-Host "dotnet --list-runtimes failed with exit code $LASTEXITCODE."
+        exit 1
     }
 
     $escapedVersion = [regex]::Escape($dotnetVersion)
     $hasExactRuntimes =
         ($runtimes -match "^Microsoft\.NETCore\.App\s+$escapedVersion\s+\[").Count -gt 0 -and
         ($runtimes -match "^Microsoft\.AspNetCore\.App\s+$escapedVersion\s+\[").Count -gt 0
-    
-    if (-not $hasExactRuntimes) {
-        throw "Different runtime version exists"
-    }
-} else {
-    # Download
-    Invoke-WebRequest -Uri $dotnetInstallerUrl -OutFile $dotnetInstaller
 
-    # Install
-    Write-Host "Installing dotnet $dotnetVersion Installer..."
-    $result = Start-Process -FilePath $dotnetInstaller -ArgumentList '/install', '/quiet', '/norestart' -Wait -PassThru
-    if ($result.ExitCode -eq 3010) {
-        Write-Host "Reboot required during dontnet install"
-        exit 3010
-    }
-    if ($result.ExitCode -ne 0) {
-        Write-Error "Dotnet installation failed with exit code $($result.ExitCode)."
+    if ($hasExactRuntimes) {
+        Write-Host "$dotnetVersion already installed by the platform. Skipping..."
+        exit
+    } else {
+        Write-Host "Different version already installed"
         exit 1
     }
-    Write-Host "Dotnet installed successfully."
+}
 
-    # IIS Reset
+# Download
+$dotnetInstallScript = Join-Path $workingDirectory "dotnet-install.ps1"
+Invoke-WebRequest -UseBasicParsing -Uri 'https://dot.net/v1/dotnet-install.ps1' -OutFile $dotnetInstallScript
+
+# Install
+Write-Host "Installing dotnet $dotnetVersion using install script..."
+
+& $dotnetInstallScript -Runtime aspnetcore -Architecture $x86arch -Version $dotnetVersion -InstallDir $x86InstallDirectory -NoPath
+
+& $dotnetInstallScript -Runtime aspnetcore -Architecture $x64arch -Version $dotnetVersion -InstallDir $x64InstallDirectory -NoPath
+
+Write-Host "Dotnet installed successfully."
+
+# set the environment
+$existingValue = [System.Environment]::GetEnvironmentVariable($x86EnvironmentName, "Machine")
+if ($existingValue -eq $x86InstallDirectory) {
+    Write-Host "System environment variable '$x86EnvironmentName' is already set to '$x86InstallDirectory'. Skipping."
+} else {
+    [System.Environment]::SetEnvironmentVariable($x86EnvironmentName, $x86InstallDirectory, "Machine")
+    Write-Host "System environment variable '$x86EnvironmentName' set to '$x86InstallDirectory'."
+
+    # Reset IIS to load the Node environment variable
     iisreset
 }
+
+$existingValue = [System.Environment]::GetEnvironmentVariable($x64EnvironmentName, "Machine")
+if ($existingValue -eq $x64InstallDirectory) {
+    Write-Host "System environment variable '$x64EnvironmentName' is already set to '$x64InstallDirectory'. Skipping."
+} else {
+    [System.Environment]::SetEnvironmentVariable($x64EnvironmentName, $x64InstallDirectory, "Machine")
+    Write-Host "System environment variable '$x64EnvironmentName' set to '$x64InstallDirectory'."
+
+    # Reset IIS to load the Node environment variable
+    iisreset
+}
+
+
